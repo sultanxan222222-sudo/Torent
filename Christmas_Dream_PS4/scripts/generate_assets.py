@@ -62,7 +62,7 @@ def psf(path):
     entries=[("TITLE_ID",0x0204,b"CUSA00000\0"),("TITLE",0x0204,b"Christmas Dream\0"),("CATEGORY",0x0204,b"ac\0"),("CONTENT_ID",0x0204,b"UP9000-CUSA00000_00-CHRISTMASDREAM01\0"),("APP_VER",0x0204,b"01.00\0"),("VERSION",0x0204,b"01.00\0"),("IRO_TAG",0x0404,struct.pack("<I",2))]
     keys=b""; data=bytearray(); rows=[]
     for k,fmt,v in entries:
-        ko=len(keys); keys+=k.encode()+b"\0"; do=len(data); data+=v
+        ko=len(keys); keys+=k.encode()+b"\0"; data.extend(b"\0"*((-len(data))%4)); do=len(data); data+=v
         rows.append((ko,fmt,len(v),len(v),do))
     keyoff=20+16*len(rows); dataoff=keyoff+len(keys)
     out=bytearray(struct.pack("<4sIIII",b"\0PSF",0x00000101,keyoff,dataoff,len(rows)))
