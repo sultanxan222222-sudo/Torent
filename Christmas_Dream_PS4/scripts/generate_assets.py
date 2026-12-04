@@ -64,10 +64,10 @@ def psf(path):
     for k,fmt,v in entries:
         ko=len(keys); keys+=k.encode()+b"\0"; data.extend(b"\0"*((-len(data))%4)); do=len(data); data+=v
         rows.append((ko,fmt,len(v),len(v),do))
-    keyoff=20+16*len(rows); dataoff=keyoff+len(keys)
+    keyoff=20+16*len(rows); dataoff=(keyoff+len(keys)+3)&~3
     out=bytearray(struct.pack("<4sIIII",b"\0PSF",0x00000101,keyoff,dataoff,len(rows)))
     for row in rows: out+=struct.pack("<HHIII",*row)
-    out+=keys+data
+    out+=keys; out+=b"\\0"*(dataoff-(keyoff+len(keys))); out+=data
     open(path,"wb").write(out)
 def main():
     for rel in ["Image0/texture/background/homescreen.png","Image0/texture/background/functionscreen.png","Image0/texture/preview.png","sce_sys/pic1.png","sce_sys/icon0.png"]:
