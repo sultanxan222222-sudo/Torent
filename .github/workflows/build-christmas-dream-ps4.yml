@@ -16,10 +16,16 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Obtain the published PS4 Fake PKG Tools
+        uses: actions/checkout@v4
+        with:
+          repository: CyB1K/PS4-Fake-PKG-Tools-3.87
+          ref: main
+          path: Christmas_Dream_PS4/vendor/PS4-Fake-PKG-Tools-3.87
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build PS4 theme PKG
+      - name: Build PS4 theme with Sony Publishing Tools
         shell: pwsh
         run: ./Christmas_Dream_PS4/scripts/build.ps1
       - name: Upload installable package
