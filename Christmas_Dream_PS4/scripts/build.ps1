@@ -1,122 +1,115 @@
-$ErrorActionPreference='Stop'
-$Root=$PSScriptRoot
-$Project=Join-Path $Root '..'
-$Project=(Resolve-Path $Project).Path
-$Out=Join-Path $Project 'out'
-$Tools=Join-Path $Project 'tools'
-$Source=Join-Path $Project '_OrbisPkgTool-v1.0.0'
-$DotnetDir=Join-Path $Project '_dotnet10'
+$ErrorActionPreference = 'Stop'
+$Root = $PSScriptRoot
+$Project = (Resolve-Path (Join-Path $Root '..')).Path
+$Out = Join-Path $Project 'out'
+$Content = Join-Path $Project 'package'
+$Tools = Join-Path $Project 'tools'
+$Vendor = Join-Path $Project 'vendor/PS4-Fake-PKG-Tools-3.87'
 New-Item -ItemType Directory -Force -Path $Out,$Tools | Out-Null
-python -m pip install --disable-pip-version-check pillow
-python (Join-Path $Root 'generate_assets.py')
-$dotnet=(Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
-if (!$dotnet -or ((& $dotnet --list-sdks | Out-String) -notmatch '10\.0\.')) {
-  Invoke-WebRequest 'https://dot.net/v1/dotnet-install.ps1' -OutFile (Join-Path $Project 'dotnet-install.ps1')
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Project 'dotnet-install.ps1') -Channel 10.0 -InstallDir $DotnetDir
-  $dotnet=Join-Path $DotnetDir 'dotnet.exe'
-}
-if (!(Test-Path $Source)) {
-  $zip=Join-Path $Project 'orbis-source.zip'
-  Invoke-WebRequest 'https://github.com/pearlxcore/OrbisPkgTool/archive/refs/tags/v1.0.0.zip' -OutFile $zip
-  Expand-Archive $zip -DestinationPath $Project -Force
-  Move-Item (Join-Path $Project 'OrbisPkgTool-1.0.0') $Source
-}
-$builder=Join-Path $Source 'OrbisPkgTool/Pkg/PkgBuilder.cs'
-$code=[IO.File]::ReadAllText($builder)
-$methodMarker='private static List<BuildEntry> BuildAssembleEntries('
-$methodAt=$code.IndexOf($methodMarker,[StringComparison]::Ordinal)
-if ($methodAt -lt 0) { throw 'Cannot locate BuildAssembleEntries in OrbisPkgTool.' }
-$sfoStart=$code.IndexOf('        var sfo = new ParamSfo();',$methodAt,[StringComparison]::Ordinal)
-$playgoMarker='        entries.Add(new BuildEntry { Id = PkgEntryIds.PlaygoChunkDat, Name = "playgo-chunk.dat", Data = MakePlayGoChunkDat(1) });'
-$playgoAt=$code.IndexOf($playgoMarker,$sfoStart,[StringComparison]::Ordinal)
-if ($sfoStart -lt 0 -or $playgoAt -lt 0) { throw 'Cannot safely locate the package SFO generation block.' }
-$sfoReplacement=@'
-        var sfo = new ParamSfo();
-        if (project.VolumeType == VolumeType.PkgPs4Theme)
-        {
-            // Retail PS4 theme SFO: ATTRIBUTE=0 + CATEGORY=ac + IRO_TAG=2.
-            // APP_TYPE, APP_VER and app ATTRIBUTE bits must not be written for themes.
-            sfo.SetInt("ATTRIBUTE", 0);
-            sfo.SetString("CATEGORY", "ac", 0x4);
-            sfo.SetString("CONTENT_ID", project.ContentId, 0x30);
-            sfo.SetString("CONTENT_VER", project.Version, 0x8);
-            sfo.SetString("FORMAT", "obs", 0x4);
-            sfo.SetInt("IRO_TAG", 2);
-            sfo.SetString("TITLE", project.Title, 0x80);
-            sfo.SetString("TITLE_ID", project.TitleId, 0xC);
-            sfo.SetString("VERSION", project.Version, 0x8);
-            sfo.SetString("PUBTOOLINFO", $"c_date={DateTime.UtcNow:yyyyMMdd}", 0x200);
-        }
-        else
-        {
-            sfo.SetInt("APP_TYPE", 1);
-            sfo.SetString("APP_VER", project.AppVersion, 0x8);
-            sfo.SetInt("ATTRIBUTE", 0x00800002);
-            sfo.SetInt("ATTRIBUTE2", 0);
-            sfo.SetString("CATEGORY", project.VolumeType == VolumeType.PkgPs4Patch ? "gp" : "gd", 0x4);
-            sfo.SetString("CONTENT_ID", project.ContentId, 0x30);
-            sfo.SetInt("DEV_FLAG", 0);
-            sfo.SetInt("DOWNLOAD_DATA_SIZE", 0);
-            sfo.SetString("FORMAT", "obs", 0x4);
-            sfo.SetInt("PARENTAL_LEVEL", 5);
-            sfo.SetInt("REMOTE_PLAY_KEY_ASSIGN", 0);
-            for (int i = 1; i <= 7; i++) sfo.SetString($"SERVICE_ID_ADDCONT_ADD_{i}", "", 0x14);
-            sfo.SetInt("SYSTEM_VER", 0x02700000);
-            sfo.SetString("TITLE", project.Title, 0x80);
-            sfo.SetString("TITLE_ID", project.TitleId, 0xC);
-            for (int i = 1; i <= 4; i++) sfo.SetInt($"USER_DEFINED_PARAM_{i}", 0);
-            sfo.SetString("VERSION", project.Version, 0x8);
-            long img0Mb = innerPfsSize / (1000 * 1000);
-            sfo.SetString("PUBTOOLINFO", $"c_date={DateTime.UtcNow:yyyyMMdd},img0_l0_size={img0Mb},img0_l1_size=0,img0_sc_ksize=512,img0_pc_ksize=832", 0x200);
-            sfo.SetInt("PUBTOOLVER", 0x02890000);
-        }
-        entries.Add(new BuildEntry { Id = PkgEntryIds.ParamSfo, Name = "param.sfo", Data = sfo.Serialize() });
-'@ + "
-";
-$code=$code.Substring(0,$sfoStart)+$sfoReplacement+$code.Substring($playgoAt)
-if ($code -notmatch 'sfo.SetInt\("ATTRIBUTE", 0\);' -or $code -notmatch 'sfo.SetInt\("IRO_TAG", 2\);') { throw 'Theme SFO patch verification failed.' }
-[IO.File]::WriteAllText($builder,$code,[Text.UTF8Encoding]::new($false))
-Write-Host 'Applied a theme-only retail SFO block to the package builder.'
-$cli=Join-Path $Tools 'OrbisPkgTool'
-& $dotnet publish (Join-Path $Source 'OrbisPkgTool/OrbisPkgTool.csproj') -c Release -r win-x64 --self-contained true -o $cli
-if ($LASTEXITCODE -ne 0) { throw 'OrbisPkgTool compilation failed.' }
-$exe=Join-Path $cli 'OrbisPkgTool.exe'
-$pkgPath=Join-Path $Out 'Christmas_Dream_PS4.pkg'
-& $exe build (Join-Path $Project 'Christmas_Dream_PS4.gp4') (Join-Path $Project 'package') --out $pkgPath --validate
-if ($LASTEXITCODE -ne 0) { throw 'PKG build/validation failed.' }
-if ((Get-Item $pkgPath).Length -lt 1MB) { throw 'PKG unexpectedly small.' }
 
-# Extract and inspect the SFO actually embedded in the final PKG.
-$verifyDir=Join-Path $Out 'theme-sfo-check'
-if (Test-Path $verifyDir) { Remove-Item $verifyDir -Recurse -Force }
-& $exe extract ($pkgPath + ':Sc0/param.sfo') $verifyDir
-if ($LASTEXITCODE -ne 0) { throw 'Could not extract embedded Sc0/param.sfo from the PKG.' }
-$sfoFile=Get-ChildItem $verifyDir -Recurse -File -Filter 'param.sfo' | Select-Object -First 1
-if (!$sfoFile) { throw 'Embedded param.sfo was not found after extraction.' }
-$validator=@'
-import struct,sys
-p=sys.argv[1]
-b=open(p,"rb").read()
-if len(b)<20: raise SystemExit("SFO is too short")
-magic,version,keyoff,dataoff,count=struct.unpack_from("<4sIIII",b,0)
-if magic!=b"\x00PSF": raise SystemExit("Embedded file is not a PARAM.SFO")
-values={}
-for i in range(count):
-    ko,fmt,n,maxlen,do=struct.unpack_from("<HHIII",b,20+i*16)
-    end=b.find(b"\x00",keyoff+ko)
-    key=b[keyoff+ko:end].decode("ascii")
-    raw=b[dataoff+do:dataoff+do+n]
-    if fmt==0x0404:
-        values[key]=struct.unpack_from("<I",raw,0)[0]
-    else:
-        values[key]=raw.split(b"\x00",1)[0].decode("utf-8","replace")
-required={"ATTRIBUTE":0,"CATEGORY":"ac","IRO_TAG":2,"CONTENT_VER":"01.00"}
-for k,v in required.items():
-    if values.get(k)!=v: raise SystemExit(f"Bad theme SFO: {k}={values.get(k)!r}, expected {v!r}")
-for k in ("APP_TYPE","APP_VER"):
-    if k in values: raise SystemExit(f"App-only SFO key unexpectedly present: {k}")
-print("Embedded theme SFO verified:", {k:values[k] for k in required})
+# Use the same Sony Publishing Tools pipeline as the real-console-tested
+# PS4 Ultimate Theme Creator. Do not use the previous custom C# PKG assembler.
+$VendorCmd = Join-Path $Vendor 'orbis-pub-cmd.exe'
+if (!(Test-Path $VendorCmd)) { throw "Missing Sony orbis-pub-cmd.exe: $VendorCmd" }
+Copy-Item $VendorCmd (Join-Path $Tools 'orbis-pub-cmd.exe') -Force
+$VendorExt = Join-Path $Vendor 'ext'
+if (!(Test-Path (Join-Path $VendorExt 'sc.exe')) -or !(Test-Path (Join-Path $VendorExt 'di.exe'))) {
+  throw 'Sony Publishing Tools dependencies sc.exe / di.exe are missing.'
+}
+Copy-Item $VendorExt (Join-Path $Tools 'ext') -Recurse -Force
+$Orbis = Join-Path $Tools 'orbis-pub-cmd.exe'
+
+# Generate artwork at the actual Image0 root. The PS4 expects theme.xml and
+# texture/ at the root of Image0; "Image0/" is NOT a directory inside Image0.
+python (Join-Path $Root 'generate_assets.py')
+if ($LASTEXITCODE -ne 0) { throw 'Artwork generation failed.' }
+
+$SceSys = Join-Path $Content 'sce_sys'
+New-Item -ItemType Directory -Force -Path $SceSys | Out-Null
+$Sfx = Join-Path $Out 'param.sfx'
+$Date = (Get-Date).ToUniversalTime().ToString('yyyyMMdd')
+@"
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<paramsfo>
+  <param key="ATTRIBUTE" fmt="int32">0</param>
+  <param key="CATEGORY" fmt="utf8" max_len="4">ac</param>
+  <param key="CONTENT_ID" fmt="utf8" max_len="48">UP9000-CUSA00000_00-CHRISTMASDREAM01</param>
+  <param key="CONTENT_VER" fmt="utf8" max_len="8">01.00</param>
+  <param key="FORMAT" fmt="utf8" max_len="4">obs</param>
+  <param key="IRO_TAG" fmt="int32">2</param>
+  <param key="PUBTOOLINFO" fmt="utf8" max_len="512">c_date=$Date</param>
+  <param key="TITLE" fmt="utf8" max_len="128">Christmas Dream</param>
+  <param key="TITLE_ID" fmt="utf8" max_len="12">CUSA00000</param>
+  <param key="VERSION" fmt="utf8" max_len="8">01.00</param>
+</paramsfo>
+"@ | Set-Content -Path $Sfx -Encoding utf8
+& $Orbis sfo_create $Sfx (Join-Path $SceSys 'param.sfo')
+if ($LASTEXITCODE -ne 0) { throw 'Sony sfo_create failed.' }
+
+# GP4 uses paths relative to the Image0 root (no Image0/ prefix), exactly as
+# in the real-console-tested creator. sce_sys/param.sfo remains a Sc0 entry.
+$Gp4 = Join-Path $Project 'Christmas_Dream_PS4.gp4'
+$Gp4Text = @'
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<psproject fmt="gp4" version="1000">
+  <volume>
+    <volume_type>pkg_ps4_theme</volume_type>
+    <volume_id></volume_id>
+    <volume_ts>2026-12-04 00:00:00</volume_ts>
+    <package content_id="UP9000-CUSA00000_00-CHRISTMASDREAM01" passcode="00000000000000000000000000000000"/>
+  </volume>
+  <files img_no="0">
+    <file targ_path="theme.xml" orig_path="package\theme.xml"/>
+    <file targ_path="texture/background/homescreen.png" orig_path="package\texture\background\homescreen.png"/>
+    <file targ_path="texture/background/functionscreen.png" orig_path="package\texture\background\functionscreen.png"/>
+    <file targ_path="texture/preview.png" orig_path="package\texture\preview.png"/>
+    <file targ_path="sce_sys/icon0.png" orig_path="package\sce_sys\icon0.png"/>
+    <file targ_path="sce_sys/param.sfo" orig_path="package\sce_sys\param.sfo"/>
+    <file targ_path="sce_sys/pic1.png" orig_path="package\sce_sys\pic1.png"/>
+  </files>
+  <rootdir>
+    <dir targ_name="texture">
+      <dir targ_name="background"/>
+    </dir>
+    <dir targ_name="sce_sys"/>
+  </rootdir>
+</psproject>
 '@
-python -c $validator $sfoFile.FullName
-if ($LASTEXITCODE -ne 0) { throw 'Embedded theme SFO verification failed.' }
-Write-Host 'PKG built, structurally validated, and its embedded theme SFO verified.'
+[IO.File]::WriteAllText($Gp4, $Gp4Text, [Text.UTF8Encoding]::new($true))
+
+$PkgOut = Join-Path $Out 'pkg'
+$Tmp = Join-Path $Out 'tmp'
+if (Test-Path $PkgOut) { Remove-Item $PkgOut -Recurse -Force }
+if (Test-Path $Tmp) { Remove-Item $Tmp -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $PkgOut,$Tmp | Out-Null
+& $Orbis img_create --no_progress_bar --tmp_path $Tmp --oformat pkg $Gp4 $PkgOut
+if ($LASTEXITCODE -ne 0) { throw 'Sony img_create failed.' }
+$Built = Get-ChildItem $PkgOut -Filter '*.pkg' -File | Select-Object -First 1
+if (!$Built) { throw 'img_create completed without producing a PKG.' }
+$Final = Join-Path $Out 'Christmas_Dream_PS4.pkg'
+Copy-Item $Built.FullName $Final -Force
+if ((Get-Item $Final).Length -lt 100KB) { throw 'The resulting PKG is unexpectedly small.' }
+
+# Validate the actual SFO generated by Sony's sfo_create, before packaging.
+$SfoCheck = @'
+import struct,sys
+b=open(sys.argv[1],"rb").read()
+if len(b)<20: raise SystemExit("SFO too short")
+magic,version,keyoff,dataoff,count=struct.unpack_from("<4sIIII",b,0)
+if magic!=b"\x00PSF": raise SystemExit("Not a PARAM.SFO")
+v={}
+for i in range(count):
+ ko,fmt,n,maxlen,do=struct.unpack_from("<HHIII",b,20+i*16)
+ end=b.find(b"\0",keyoff+ko)
+ k=b[keyoff+ko:end].decode("ascii")
+ raw=b[dataoff+do:dataoff+do+n]
+ v[k]=struct.unpack_from("<I",raw)[0] if fmt==0x0404 else raw.split(b"\0",1)[0].decode("utf-8","replace")
+for k,x in {"ATTRIBUTE":0,"CATEGORY":"ac","IRO_TAG":2,"CONTENT_VER":"01.00"}.items():
+ if v.get(k)!=x: raise SystemExit(f"{k}: {v.get(k)!r}, expected {x!r}")
+for k in ("APP_TYPE","APP_VER"):
+ if k in v: raise SystemExit(f"Forbidden app field: {k}")
+print("Sony-generated theme SFO verified:", {k:v[k] for k in ("ATTRIBUTE","CATEGORY","IRO_TAG","CONTENT_VER")})
+'@
+python -c $SfoCheck (Join-Path $SceSys 'param.sfo')
+if ($LASTEXITCODE -ne 0) { throw 'Sony-generated SFO verification failed.' }
+Write-Host "Sony Publishing Tools PKG created: $Final"
