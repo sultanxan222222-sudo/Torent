@@ -1,0 +1,1 @@
+The build workflow generates the PS4 theme payload here. Generated binaries are not committed.
