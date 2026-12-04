@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<theme>
+  <format-version>4.0</format-version>
+  <themecolor>5</themecolor>
+  <label>Christmas-Dream</label>
+  <fontcolor>#FFFFFFFF</fontcolor>
+  <fontshadowcolor>#FF000000</fontshadowcolor>
+  <focuscolor>#FFFFD36A</focuscolor>
+  <homescreen-dimmer>#18000000</homescreen-dimmer>
+  <functionscreen-dimmer>#30000000</functionscreen-dimmer>
+  <titlename-dimmer>#30000000</titlename-dimmer>
+  <homebgm-enable>False</homebgm-enable>
+</theme>
