@@ -59,16 +59,29 @@ def scene(path,w=1920,h=1080,variant=0):
         d.ellipse((x-r,y-r,x+r,y+r),fill=(255,255,255,random.randrange(90,210)))
     im.convert("RGB").save(path,quality=95)
 def psf(path):
-    entries=[("TITLE_ID",0x0204,b"CUSA00000\0"),("TITLE",0x0204,b"Christmas Dream\0"),("CATEGORY",0x0204,b"ac\0"),("CONTENT_ID",0x0204,b"UP9000-CUSA00000_00-CHRISTMASDREAM01\0"),("APP_VER",0x0204,b"01.00\0"),("VERSION",0x0204,b"01.00\0"),("IRO_TAG",0x0404,struct.pack("<I",2))]
+    # Retail PS4 theme SFO layout: do NOT include APP_VER / application fields.
+    entries=[
+        ("ATTRIBUTE",0x0404,struct.pack("<I",0)),
+        ("CATEGORY",0x0204,b"ac\\0"),
+        ("CONTENT_ID",0x0204,b"UP9000-CUSA00000_00-CHRISTMASDREAM01\\0"),
+        ("FORMAT",0x0204,b"obs\\0"),
+        ("IRO_TAG",0x0404,struct.pack("<I",2)),
+        ("CONTENT_VER",0x0204,b"01.00\\0"),
+        ("TITLE",0x0204,b"Christmas Dream\\0"),
+        ("TITLE_ID",0x0204,b"CUSA00000\\0"),
+        ("VERSION",0x0204,b"01.00\\0"),
+        ("PUBTOOLINFO",0x0204,b"c_date=20261204\\0"),
+    ]
     keys=b""; data=bytearray(); rows=[]
-    for k,fmt,v in entries:
-        ko=len(keys); keys+=k.encode()+b"\0"; data.extend(b"\0"*((-len(data))%4)); do=len(data); data+=v
+    for k,fmt,v in sorted(entries,key=lambda x:x[0]):
+        ko=len(keys); keys+=k.encode()+b"\\0"; data.extend(b"\\0"*((-len(data))%4)); do=len(data); data+=v
         rows.append((ko,fmt,len(v),len(v),do))
     keyoff=20+16*len(rows); dataoff=(keyoff+len(keys)+3)&~3
-    out=bytearray(struct.pack("<4sIIII",b"\0PSF",0x00000101,keyoff,dataoff,len(rows)))
+    out=bytearray(struct.pack("<4sIIII",b"\\0PSF",0x00000101,keyoff,dataoff,len(rows)))
     for row in rows: out+=struct.pack("<HHIII",*row)
     out+=keys; out+=b"\\0"*(dataoff-(keyoff+len(keys))); out+=data
     open(path,"wb").write(out)
+
 def main():
     for rel in ["Image0/texture/background/homescreen.png","Image0/texture/background/functionscreen.png","Image0/texture/preview.png","sce_sys/icon0.png"]:
         p=os.path.join(ROOT,rel); mkdir(p)
