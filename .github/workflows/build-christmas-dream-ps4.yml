@@ -1,44 +1,32 @@
-name: Build Christmas Dream PS4 Theme
+name: Christmas Dream PS4 Project Check
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Christmas_Dream_PS4_Package/**"
+      - "Christmas_Dream_PS4/**"
       - ".github/workflows/build-christmas-dream-ps4.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build-theme-pkg:
+  project-check:
     runs-on: windows-latest
-    timeout-minutes: 90
     steps:
-      - name: Checkout Christmas Dream branch
-        uses: actions/checkout@v4
-
-      - name: Verify theme source
+      - uses: actions/checkout@v4
+      - name: Verify clean-room project structure
         shell: pwsh
         run: |
-          $root = "Christmas_Dream_PS4_Package"
-          if (!(Test-Path "$root/Christmas_Dream_PS4_OrbisPkgTool.gp4")) {
-            throw "Theme project payload is missing: $root/Christmas_Dream_PS4_OrbisPkgTool.gp4"
+          $root = "Christmas_Dream_PS4"
+          $required = @(
+            "$root/README.md",
+            "$root/design/theme-spec.md",
+            "$root/assets/source/README.md",
+            "$root/scripts/prepare-project.ps1"
+          )
+          foreach ($file in $required) {
+            if (!(Test-Path $file)) { throw "Missing project file: $file" }
           }
-          if (!(Test-Path "$root/BUILD_FINAL_PKG_WINDOWS.ps1")) {
-            throw "OrbisPkgTool build script is missing."
-          }
-
-      - name: Build and validate PS4 theme PKG with selected OrbisPkgTool
-        shell: pwsh
-        run: |
-          Set-Location "Christmas_Dream_PS4_Package"
-          ./BUILD_FINAL_PKG_WINDOWS.ps1
-
-      - name: Publish final PKG
-        uses: actions/upload-artifact@v4
-        with:
-          name: Christmas_Dream_PS4
-          path: Christmas_Dream_PS4_Package/out/Christmas_Dream_PS4.pkg
-          if-no-files-found: error
-          retention-days: 14
+          & "$root/scripts/prepare-project.ps1" -ProjectRoot $root
+          Write-Host "Project scaffold check passed. No PKG is produced by this check."
