@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw, ImageFilter
 import math, random, struct, os
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"package")
 def mkdir(p): os.makedirs(os.path.dirname(p),exist_ok=True)
 def scene(path,w=1920,h=1080,variant=0):
     im=Image.new("RGB",(w,h)); px=im.load()
