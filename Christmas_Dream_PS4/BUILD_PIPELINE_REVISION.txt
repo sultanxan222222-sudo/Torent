@@ -1,0 +1,1 @@
+Build pipeline revision: PSF alignment hardened; payload paths point to package/; generated art uses the project's first-pass winter castle composition.
