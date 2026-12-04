@@ -83,7 +83,7 @@ def psf(path):
     open(path,"wb").write(out)
 
 def main():
-    for rel in ["Image0/texture/background/homescreen.png","Image0/texture/background/functionscreen.png","Image0/texture/preview.png","sce_sys/icon0.png"]:
+    for rel in ["Image0/texture/background/homescreen.png","Image0/texture/background/functionscreen.png","Image0/texture/preview.png","sce_sys/icon0.png","sce_sys/pic1.png"]:
         p=os.path.join(ROOT,rel); mkdir(p)
         if rel.endswith("homescreen.png"): scene(p)
         elif rel.endswith("functionscreen.png"): scene(p,variant=1)
