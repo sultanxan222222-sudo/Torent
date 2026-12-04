@@ -90,5 +90,21 @@ def main():
         elif rel.endswith("preview.png"): scene(p,740,416)
         elif rel.endswith("pic1.png"): scene(p,1920,1080)
         else: scene(p,512,512)
-    theme = """<?xml version="1.0" encoding="utf-8"?>\n<theme>\n  <format-version>4.0</format-version>\n  <themecolor>5</themecolor>\n  <label>Christmas-Dream</label>\n  <fontcolor>#FFFFFFFF</fontcolor>\n  <fontshadowcolor>#FF000000</fontshadowcolor>\n  <focuscolor>#FFFFD36A</focuscolor>\n  <homescreen-dimmer>#18000000</homescreen-dimmer>\n  <functionscreen-dimmer>#30000000</functionscreen-dimmer>\n  <titlename-dimmer>#30000000</titlename-dimmer>\n  <homebgm-enable>False</homebgm-enable>\n</theme>\n"""\n    with open(os.path.join(ROOT,"theme.xml"),"w",encoding="utf-8") as f: f.write(theme)\n    print("Generated PS4 theme assets at the Image0 root")
+    theme = """<?xml version="1.0" encoding="utf-8"?>
+<theme>
+  <format-version>4.0</format-version>
+  <themecolor>5</themecolor>
+  <label>Christmas-Dream</label>
+  <fontcolor>#FFFFFFFF</fontcolor>
+  <fontshadowcolor>#FF000000</fontshadowcolor>
+  <focuscolor>#FFFFD36A</focuscolor>
+  <homescreen-dimmer>#18000000</homescreen-dimmer>
+  <functionscreen-dimmer>#30000000</functionscreen-dimmer>
+  <titlename-dimmer>#30000000</titlename-dimmer>
+  <homebgm-enable>False</homebgm-enable>
+</theme>
+"""
+    with open(os.path.join(ROOT,"theme.xml"),"w",encoding="utf-8") as f:
+        f.write(theme)
+    print("Generated PS4 theme assets at the Image0 root")
 if __name__=="__main__": main()
