@@ -19,6 +19,9 @@ if (!(Test-Path (Join-Path $VendorExt 'sc.exe')) -or !(Test-Path (Join-Path $Ven
 Copy-Item $VendorExt (Join-Path $Tools 'ext') -Recurse -Force
 $Orbis = Join-Path $Tools 'orbis-pub-cmd.exe'
 
+python -m pip install --disable-pip-version-check pillow
+if ($LASTEXITCODE -ne 0) { throw 'Pillow installation failed.' }
+
 # Generate artwork at the actual Image0 root. The PS4 expects theme.xml and
 # texture/ at the root of Image0; "Image0/" is NOT a directory inside Image0.
 python (Join-Path $Root 'generate_assets.py')
