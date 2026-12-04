@@ -83,13 +83,12 @@ def psf(path):
     open(path,"wb").write(out)
 
 def main():
-    for rel in ["Image0/texture/background/homescreen.png","Image0/texture/background/functionscreen.png","Image0/texture/preview.png","sce_sys/icon0.png","sce_sys/pic1.png"]:
+    for rel in ["texture/background/homescreen.png","texture/background/functionscreen.png","texture/preview.png","sce_sys/icon0.png","sce_sys/pic1.png"]:
         p=os.path.join(ROOT,rel); mkdir(p)
         if rel.endswith("homescreen.png"): scene(p)
         elif rel.endswith("functionscreen.png"): scene(p,variant=1)
         elif rel.endswith("preview.png"): scene(p,740,416)
         elif rel.endswith("pic1.png"): scene(p,1920,1080)
         else: scene(p,512,512)
-    p=os.path.join(ROOT,"sce_sys/param.sfo"); mkdir(p); psf(p)
     print("Generated PS4 theme artwork and param.sfo")
 if __name__=="__main__": main()
