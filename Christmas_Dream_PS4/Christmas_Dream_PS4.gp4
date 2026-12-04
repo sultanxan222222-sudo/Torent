@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<psproject fmt="gp4" version="1000">
+  <volume>
+    <volume_type>pkg_ps4_theme</volume_type>
+    <volume_id>PS4VOLUME</volume_id>
+    <volume_ts>2026-12-04 00:00:00</volume_ts>
+    <package content_id="UP9000-CUSA00000_00-CHRISTMASDREAM01" passcode="00000000000000000000000000000000" title_id="CUSA00000" title="Christmas Dream" version="01.00" app_version="01.00" />
+  </volume>
+  <files img_no="0">
+    <file targ_path="Image0/theme.xml" orig_path="Image0\theme.xml" />
+    <file targ_path="Image0/texture/background/homescreen.png" orig_path="Image0\texture\background\homescreen.png" />
+    <file targ_path="Image0/texture/background/functionscreen.png" orig_path="Image0\texture\background\functionscreen.png" />
+    <file targ_path="Image0/texture/preview.png" orig_path="Image0\texture\preview.png" />
+    <file targ_path="sce_sys/icon0.png" orig_path="sce_sys\icon0.png" />
+    <file targ_path="sce_sys/param.sfo" orig_path="sce_sys\param.sfo" />
+    <file targ_path="sce_sys/pic1.png" orig_path="sce_sys\pic1.png" />
+  </files>
+  <rootdir>
+    <dir targ_name="Image0"><dir targ_name="texture"><dir targ_name="background" /></dir></dir>
+    <dir targ_name="sce_sys" />
+  </rootdir>
+</psproject>
